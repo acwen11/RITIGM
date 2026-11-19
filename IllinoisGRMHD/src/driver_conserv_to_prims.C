@@ -144,6 +144,8 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 	int loop_count = 0;
 	int nan_found = 0;
 
+  const CCTK_REAL alp_lim = c2p_alp_lim;
+
 	while( num_of_conservative_averagings_needed > 0 ) {
 
 		// Now set the number of conserved averages to zero
@@ -229,7 +231,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 
 							// Average the conserved variables using the neighboring values
 							int __attribute__((unused)) neighbors = con2prim_average_neighbor_conservatives(cctkGH,i,j,k,index,cctk_lsh,con2prim_failed_flag,
-									rho_star,mhd_st_x,mhd_st_y,mhd_st_z,tau,Ye_star,S_star,
+									alp_lim,rho_star,mhd_st_x,mhd_st_y,mhd_st_z,tau,Ye_star,S_star,alp,
 									CONSERVS_avg_neighbors);
 							if( neighbors > 0 ) {
 								// We will attempt 4 fixes after the first attempt fails. These

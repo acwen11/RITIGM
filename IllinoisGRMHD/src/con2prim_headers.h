@@ -261,6 +261,7 @@ int con2prim_average_neighbor_conservatives( const cGH *restrict cctkGH,
 					     const CCTK_INT index,
 					     const CCTK_INT *restrict cctk_lsh,
 					     const CCTK_INT *restrict con2prim_failed_flag,
+					     const CCTK_REAL alp_lim,
 					     CCTK_REAL *restrict rho_star,
 					     CCTK_REAL *restrict mhd_st_x,
 					     CCTK_REAL *restrict mhd_st_y,
@@ -268,6 +269,7 @@ int con2prim_average_neighbor_conservatives( const cGH *restrict cctkGH,
 					     CCTK_REAL *restrict tau,
 					     CCTK_REAL *restrict Ye_star,
 					     CCTK_REAL *restrict S_star,
+					     CCTK_REAL *restrict alp,
 					     CCTK_REAL *restrict CONSERVS_avg_neighbors );
 
 /********************************************************************************************/
