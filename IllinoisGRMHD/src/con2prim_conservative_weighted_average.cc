@@ -22,7 +22,6 @@ int con2prim_average_neighbor_conservatives( const cGH *restrict cctkGH,
 					     const CCTK_INT index,
 					     const CCTK_INT *restrict cctk_lsh,
 					     const CCTK_INT *restrict con2prim_failed_flag,
-					     const CCTK_REAL alp_lim,
 					     CCTK_REAL *restrict rho_star,
 					     CCTK_REAL *restrict mhd_st_x,
 					     CCTK_REAL *restrict mhd_st_y,
@@ -30,7 +29,6 @@ int con2prim_average_neighbor_conservatives( const cGH *restrict cctkGH,
 					     CCTK_REAL *restrict tau,
 					     CCTK_REAL *restrict Ye_star,
 					     CCTK_REAL *restrict S_star,
-					     CCTK_REAL *restrict alp,
 					     CCTK_REAL *restrict CONSERVS_avg_neighbors ) {
 
   // Auxiliary variables
@@ -49,9 +47,6 @@ int con2prim_average_neighbor_conservatives( const cGH *restrict cctkGH,
   const int jjmax = j + 1*(j!=Nx1); // j=Nx1 => jjmax = Nx1. Otherwise jjmax = i+1
   const int kkmax = k + 1*(k!=Nx2); // k=Nx2 => kkmax = Nx2. Otherwise kkmax = i+1
   
-  // Horizon limiting region
-  const bool inBH = alp[index] < alp_lim;
-
   // Initialize the averages to zero
   for(int which_con=0;which_con<NUM_CONSERVS;which_con++)
     CONSERVS_avg_neighbors[which_con] = 0.0;
@@ -69,8 +64,7 @@ int con2prim_average_neighbor_conservatives( const cGH *restrict cctkGH,
           const int idx = CCTK_GFINDEX3D(cctkGH,ii,jj,kk);
 
           // Only count if con2prim succeeded at neighbor point
-          // AND if both points are inside/outside the horizon limiting region
-          if((con2prim_failed_flag[idx] == 0) && ((alp[idx] < alp_lim) == inBH)) {
+          if( con2prim_failed_flag[idx] == 0 ) {
 
             CONSERVS_avg_neighbors[RHOSTAR  ] += rho_star[idx];
             CONSERVS_avg_neighbors[STILDEX  ] += mhd_st_x[idx];

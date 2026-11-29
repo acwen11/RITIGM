@@ -137,45 +137,26 @@ int con2prim( const igm_eos_parameters eos,
       CCTK_REAL utx_new = prim[UTCON1];
       CCTK_REAL uty_new = prim[UTCON2];
       CCTK_REAL utz_new = prim[UTCON3];
+
+      //Velocity limiter:
       CCTK_REAL gijuiuj = METRIC_PHYS[GXX]*SQR(utx_new ) +
         2.0*METRIC_PHYS[GXY]*utx_new*uty_new + 2.0*METRIC_PHYS[GXZ]*utx_new*utz_new +
         METRIC_PHYS[GYY]*SQR(uty_new) + 2.0*METRIC_PHYS[GYZ]*uty_new*utz_new +
         METRIC_PHYS[GZZ]*SQR(utz_new);
       CCTK_REAL au0m1 = gijuiuj/( 1.0+sqrt(1.0+gijuiuj) );
-      CCTK_REAL invW = 1.0 / (au0m1 + 1.0);
       u0L = (au0m1+1.0)*METRIC_LAP_PSI4[LAPSEINV];
-
-      //Velocity limiter:
-      CCTK_REAL vex_new = utx_new * invW;
-      CCTK_REAL vey_new = uty_new * invW;
-      CCTK_REAL vez_new = utz_new * invW;
-      CCTK_REAL one_minus_one_over_alpha_u0_squared = METRIC_PHYS[GXX] * SQR(vex_new) +
-                                                        2.0*METRIC_PHYS[GXY] * vex_new * vey_new +
-                                                        2.0*METRIC_PHYS[GXZ] * vex_new * vez_new +
-                                                        METRIC_PHYS[GYY] * SQR(vey_new) +
-                                                        2.0*METRIC_PHYS[GYZ] * vey_new * vez_new +
-                                                        METRIC_PHYS[GZZ] * SQR(vez_new);
-      CCTK_REAL alpha_u0 = 1.0/sqrt(1.0-one_minus_one_over_alpha_u0_squared);
 
       // *** Limit velocity
       stats.vel_limited=0;
-      //if (au0m1 > 0.9999999*(eos.W_max-1.0)) {
-      if(alpha_u0 > GAMMA_SPEED_LIMIT) {
-        CCTK_REAL fac = sqrt((1.0 - 1.0/GAMMA_SPEED_LIMIT)/one_minus_one_over_alpha_u0_squared);
-        /*
+      if (au0m1 > 0.9999999*(eos.W_max-1.0)) {
+        CCTK_REAL fac = sqrt((SQR(eos.W_max)-1.0)/(SQR(1.0+au0m1) - 1.0));
         utx_new *= fac;
         uty_new *= fac;
         utz_new *= fac;
         gijuiuj = gijuiuj * SQR(fac);
         au0m1 = gijuiuj/( 1.0+sqrt(1.0+gijuiuj) );
-        */
-        vex_new *= fac;
-        vey_new *= fac;
-        vez_new *= fac;
-        one_minus_one_over_alpha_u0_squared *= SQR(fac);
-        alpha_u0 = 1.0/sqrt(1.0-one_minus_one_over_alpha_u0_squared);
         // Reset rho_b and u0
-        u0L = alpha_u0*METRIC_LAP_PSI4[LAPSEINV];
+        u0L = (au0m1+1.0)*METRIC_LAP_PSI4[LAPSEINV];
         prim[RHO] =  rho_star_orig/(METRIC_LAP_PSI4[LAPSE]*u0L*METRIC_LAP_PSI4[PSI6]);
         stats.vel_limited=1;
         stats.failure_checker+=1000;
@@ -241,12 +222,9 @@ int con2prim( const igm_eos_parameters eos,
 	}
 
 	/* Already set u0L. */
-	//PRIMS[VX]       = utx_new/u0L - METRIC[SHIFTX];
-	//PRIMS[VY]       = uty_new/u0L - METRIC[SHIFTY];
-	//PRIMS[VZ]       = utz_new/u0L - METRIC[SHIFTZ];
-	PRIMS[VX]       = METRIC_LAP_PSI4[LAPSE] * vex_new - METRIC[SHIFTX];
-	PRIMS[VY]       = METRIC_LAP_PSI4[LAPSE] * vey_new - METRIC[SHIFTY];
-	PRIMS[VZ]       = METRIC_LAP_PSI4[LAPSE] * vez_new - METRIC[SHIFTZ];
+	PRIMS[VX]       = utx_new/u0L - METRIC[SHIFTX];
+	PRIMS[VY]       = uty_new/u0L - METRIC[SHIFTY];
+	PRIMS[VZ]       = utz_new/u0L - METRIC[SHIFTZ];
 
 	return 0;
       }

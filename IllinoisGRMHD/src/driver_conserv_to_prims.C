@@ -231,7 +231,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 
 							// Average the conserved variables using the neighboring values
 							int __attribute__((unused)) neighbors = con2prim_average_neighbor_conservatives(cctkGH,i,j,k,index,cctk_lsh,con2prim_failed_flag,
-									alp_lim,rho_star,mhd_st_x,mhd_st_y,mhd_st_z,tau,Ye_star,S_star,alp,
+									rho_star,mhd_st_x,mhd_st_y,mhd_st_z,tau,Ye_star,S_star,
 									CONSERVS_avg_neighbors);
 							if( neighbors > 0 ) {
 								// We will attempt 4 fixes after the first attempt fails. These
@@ -572,8 +572,8 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								// 1/sqrt(A) = al u0
                 CCTK_REAL alpha_u0 = 1.0/sqrt(1.0-one_minus_one_over_alpha_u0_squared);
 
-								if(alpha_u0 > GAMMA_SPEED_LIMIT) {
-								  CCTK_VInfo(CCTK_THORNSTRING,"WARNING: Found velocity over limit. This should have been caught by IllinoisGRMHD.");
+								if(alpha_u0 > GAMMA_SPEED_LIMIT * 1.001) {
+								  CCTK_VInfo(CCTK_THORNSTRING,"WARNING: Found velocity over limit (gamma = %e). This should have been caught by C2P.", alpha_u0);
 								}
 
 								if(std::isnan(alpha_u0*lapseL_inv)) printf("BAD FOUND NAN ALPHAU0 CALC: %.15e %.15e %.15e\n",alpha_u0,lapseL_inv,one_minus_one_over_alpha_u0_squared);
@@ -614,23 +614,16 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 
               error_int_numer *= !bh_fix; // ignore diagnostic if BH interior fix is performed
 
-							// if(stats.atm_reset==1) {
-							// 	atm_resets++;
-							// 	stats.which_routine = -1;
-							// }
+							if(stats.atm_reset==1) {
+								atm_resets++;
+								stats.which_routine = -1;
+							}
 							igm_c2p_mask[index] = stats.which_routine;
 							if(stats.backup[0]==1) backup1++;
 							if(stats.backup[1]==1) backup2++;
 							if(stats.backup[2]==1) backup3++;
 							if(stats.font_fixed==1) font_fixes++;
 							if(stats.nan_found==1) { CCTK_VWARN(CCTK_WARN_ALERT,"Found NAN while imposing speed limit"); nan_found++; }
-							if(stats.vel_limited==1) { 
-                CCTK_VINFO("Limiting vel at: i,j,k = %d %d %d, x,y,z = %e %e %e , rho = %e, press = %e, eps = %e, S = %e, B^i = %e %e %e, v^i = %e %e %e, Y_e = %e, Temp = %e",
-                  i,j,k,x[index],y[index],z[index],rho[index],press[index],eps[index],entropy[index],
-                  Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,0)],Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,1)],Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,2)],
-                  vel[CCTK_GFINDEX4D(cctkGH,i,j,k,0)],vel[CCTK_GFINDEX4D(cctkGH,i,j,k,1)],vel[CCTK_GFINDEX4D(cctkGH,i,j,k,2)],
-                  Y_e[index],temperature[index]);
-              }
 							vel_limited_ptcount+=stats.vel_limited;
 							if((check != 0) || (stats.atm_reset == 1)) {
 								failures++;
