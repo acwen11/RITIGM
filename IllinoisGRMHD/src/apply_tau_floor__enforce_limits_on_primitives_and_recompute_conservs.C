@@ -388,8 +388,8 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
   // must correctly set alp_thresh, rho_BH, eps_BH and vwlim_BH in the
   // parfile
 
-  const CCTK_REAL wlim_BH = sqrt(1.0 + vwlim_BH * vwlim_BH);
-  const CCTK_REAL vlim_BH = vwlim_BH / wlim_BH;
+  const CCTK_REAL wlim_BH = GAMMA_SPEED_LIMIT; //sqrt(1.0 + vwlim_BH * vwlim_BH);
+  const CCTK_REAL vlim_BH = sqrt(1.0 - 1.0 / (wlim_BH * wlim_BH)); // vwlim_BH / wlim_BH;
 
   // Calculate Lorentz factor
   const CCTK_REAL lapseL = METRIC_LAP_PSI4[LAPSE];
@@ -464,15 +464,12 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
 
     // Inverse metric
     const CCTK_REAL sqrt_detg = METRIC_LAP_PSI4[PSI6];
-    // const smat<CCTK_REAL, 3> gup = calc_inv(glo, spatial_detg);
 
     // Compute Z = rho * h * W * W
     const CCTK_REAL Z_loc =
         (PRIMS[RHO] * (1.0 + PRIMS[EPSILON]) + PRIMS[PRESSURE]) * wlim_BH * wlim_BH;
 
     // Get Bsq
-    // const vec<CCTK_REAL, 3> B_low = calc_contraction(glo, pv.Bvec);
-    // const CCTK_REAL Bsq = calc_contraction(B_low, pv.Bvec);
     const CCTK_REAL BxL = PRIMS[BX_CENTER];
     const CCTK_REAL ByL = PRIMS[BY_CENTER];
     const CCTK_REAL BzL = PRIMS[BZ_CENTER];
@@ -480,11 +477,9 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
       2.0 * (METRIC_PHYS[GXY] * BxL*ByL + METRIC_PHYS[GXZ] * BxL*BzL + METRIC_PHYS[GYZ] * ByL*BzL);
 
     // Norm of conserved momentum, undensitize here
-    // vec<CCTK_REAL, 3> mom_low = cv.mom / sqrt_detg;
     CCTK_REAL momx = CONSERVS[STILDEX] / sqrt_detg;
     CCTK_REAL momy = CONSERVS[STILDEY] / sqrt_detg;
     CCTK_REAL momz = CONSERVS[STILDEZ] / sqrt_detg;
-    // vec<CCTK_REAL, 3> mom_up = calc_contraction(gup, mom_low);
     CCTK_REAL momupx = METRIC_PHYS[GXX] * momx + METRIC_PHYS[GXY] * momy + METRIC_PHYS[GXZ] * momz;
     CCTK_REAL momupy = METRIC_PHYS[GXY] * momx + METRIC_PHYS[GYY] * momy + METRIC_PHYS[GYZ] * momz;
     CCTK_REAL momupz = METRIC_PHYS[GXZ] * momx + METRIC_PHYS[GYZ] * momy + METRIC_PHYS[GZZ] * momz;
@@ -492,7 +487,6 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
     const CCTK_REAL S_old = sqrt(Ssq_old) + 1e-50;
 
     // Get BiSi = S_iB^i
-    // const CCTK_REAL BiSi_old = calc_contraction(mom_low, pv.Bvec);
     const CCTK_REAL BiSi_old = momx * BxL + momy * ByL + momz * BzL;
 
     // Normalize S_iB^i by S = sqrt(S_iS^i)
@@ -505,7 +499,6 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
     const CCTK_REAL S_new = sqrt(Ssq_new);
 
     // Rescale momenta
-    // mom_low *= S_new / S_old;
     momupx *= S_new / S_old;
     momupy *= S_new / S_old;
     momupz *= S_new / S_old;
@@ -521,9 +514,5 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
     PRIMS[VZ] = momupz / (Z_loc + Bsq);
     PRIMS[VZ] += BiEsi * S_new * BzL / (Z_loc * (Z_loc + Bsq));
 
-    // pv.w_lor = wlim_BH;
-
-    // cv.from_prim(pv, glo);
   }
-  // CCTK_VINFO("BH Interior Fix Done! rho = %g, P = %g, eps = %g, T = %g v^i = %g %g %g", PRIMS[RHOB], PRIMS[PRESSURE], PRIMS[EPSILON], PRIMS[TEMPERATURE], PRIMS[VX], PRIMS[VY], PRIMS[VZ]);
 }

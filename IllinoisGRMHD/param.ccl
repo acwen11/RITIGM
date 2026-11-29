@@ -111,10 +111,10 @@ CCTK_REAL eps_BH " Maximum eps allowed in regions where alp<alp_thresh" STEERABL
   0.0:* :: ""
 } 1.0e100
 
-CCTK_REAL vwlim_BH " Maximum zvec (v*w) allowed in regions where alp<alp_thresh" STEERABLE=ALWAYS
-{
-  0.0:* :: ""
-} 1.0e100
+# CCTK_REAL vwlim_BH " Maximum zvec (v*w) allowed in regions where alp<alp_thresh" STEERABLE=ALWAYS
+# {
+#   0.0:* :: ""
+# } 1.0e100
 
 REAL Psi6threshold "NOT ACTIVE: Where Psi^6 > Psi6threshold, we assume we're inside the horizon in the primitives solver, and certain limits are relaxed or imposed" STEERABLE=ALWAYS
 {

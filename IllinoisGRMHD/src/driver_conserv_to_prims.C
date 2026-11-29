@@ -259,9 +259,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								// Probably should terminate in this case, but let us reset to ATM for now.
 								// Simplest way is to set rhostar to a negative value.
 								CONSERVS[RHOSTAR] = -1.0;
-								// num_of_conservative_averagings_needed--;
 								con2prim_failed_flag[index] = 0;
-								atm_resets++;
 								if( eos.is_Tabulated ) {
 									CCTK_VInfo(CCTK_THORNSTRING,"Not enough neighbors: coord = (%g %g %g),  %e %e %e %e %e %e %e, Psi6=%e, Bx=%e, By=%e, Bz=%e, gij_phys=%e %e %e %e %e %e, alpha=%e",
 											x[index], y[index], z[index], tau[index],rho_star[index],mhd_st_x[index],mhd_st_y[index],mhd_st_z[index],Ye_star[index],S_star[index],METRIC_LAP_PSI4[PSI6],PRIMS[BX_CENTER],PRIMS[BY_CENTER],PRIMS[BZ_CENTER],METRIC_PHYS[GXX],METRIC_PHYS[GXY],METRIC_PHYS[GXZ],METRIC_PHYS[GYY],METRIC_PHYS[GYZ],METRIC_PHYS[GZZ],METRIC_LAP_PSI4[LAPSE]);
@@ -396,7 +394,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 							rho_star_fix_applied++;
 						}
 						else if (undens_rhostar <= rho_b_atm * (1 + atmo_tol)) {
-							// Reset to atm mostly to force velocity to be zero, without recording it as a C2P fix.
+							// Reset to atm without recording it as a C2P fix.
 							reset_prims_to_atmosphere( eos, rho_b_atm, T_atm, P_atm, eps_atm, S_atm, METRIC[SHIFTX], METRIC[SHIFTY], METRIC[SHIFTZ], PRIMS );
 						}
 						else { //Actually perform the C2P
@@ -428,6 +426,8 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
                 // Failure inside horizon
                 bh_interior(eos, PRIMS, CONSERVS, METRIC, METRIC_PHYS, METRIC_LAP_PSI4, T_atm, eos.Ye_atm, false);
                 bh_fix = true;
+                stats.atm_reset = 1;
+								atm_resets++;
 								// Then flag this point as a "success"
 								check = 0;
 								con2prim_failed_flag[index] = 0;
@@ -435,6 +435,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 							else if( con2prim_failed_flag[index] > 4 ) {
 								// Sigh, reset to atmosphere
 								reset_prims_to_atmosphere( eos, rho_b_atm, T_atm, P_atm, eps_atm, S_atm, METRIC[SHIFTX], METRIC[SHIFTY], METRIC[SHIFTZ], PRIMS );
+                stats.atm_reset = 1;
 								atm_resets++;
 								// Then flag this point as a "success"
 								check = 0;
@@ -565,25 +566,25 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 																																METRIC_PHYS[GYY] * SQR(PRIMS[VY] + METRIC[SHIFTY]) +
 																															  2.0*METRIC_PHYS[GYZ] * (PRIMS[VY] + METRIC[SHIFTY])*(PRIMS[VZ] + METRIC[SHIFTZ]) +
 																																METRIC_PHYS[GZZ] * SQR(PRIMS[VZ] + METRIC[SHIFTZ]))*SQR(lapseL_inv);
-								/*** Check for superluminal velocity ***/
-								//FIXME: Instead of >1.0, should be one_minus_one_over_alpha_u0_squared > ONE_MINUS_ONE_OVER_GAMMA_SPEED_LIMIT_SQUARED, for consistency with conserv_to_prims routines
+                /*** Check for superluminal velocity ***/
+                //FIXME: Instead of >1.0, should be one_minus_one_over_alpha_u0_squared > ONE_MINUS_ONE_OVER_GAMMA_SPEED_LIMIT_SQUARED, for consistency with conserv_to_prims routines
+								// A = 1.0-one_minus_one_over_alpha_u0_squared = 1-(1-1/(al u0)^2) = 1/(al u0)^2
+								// 1/sqrt(A) = al u0
+                CCTK_REAL alpha_u0 = 1.0/sqrt(1.0-one_minus_one_over_alpha_u0_squared);
 
-								 if(one_minus_one_over_alpha_u0_squared > 1.0) {
-								   CCTK_VInfo(CCTK_THORNSTRING,"WARNING: Found superluminal velocity. This should have been caught by IllinoisGRMHD.");
-								 }
+								if(alpha_u0 > GAMMA_SPEED_LIMIT) {
+								  CCTK_VInfo(CCTK_THORNSTRING,"WARNING: Found velocity over limit. This should have been caught by IllinoisGRMHD.");
+								}
 
-								 // A = 1.0-one_minus_one_over_alpha_u0_squared = 1-(1-1/(al u0)^2) = 1/(al u0)^2
-								 // 1/sqrt(A) = al u0
-								 CCTK_REAL alpha_u0 = 1.0/sqrt(1.0-one_minus_one_over_alpha_u0_squared);
-								 if(std::isnan(alpha_u0*lapseL_inv)) printf("BAD FOUND NAN ALPHAU0 CALC: %.15e %.15e %.15e\n",alpha_u0,lapseL_inv,one_minus_one_over_alpha_u0_squared);
+								if(std::isnan(alpha_u0*lapseL_inv)) printf("BAD FOUND NAN ALPHAU0 CALC: %.15e %.15e %.15e\n",alpha_u0,lapseL_inv,one_minus_one_over_alpha_u0_squared);
 
-								 w_lorentz[index] = alpha_u0;
+								w_lorentz[index] = alpha_u0;
 
-								 // Tabulated EOS quantities
-								 if( eos.is_Tabulated ) {
+								// Tabulated EOS quantities
+								if( eos.is_Tabulated ) {
 								 	Y_e[index]          = PRIMS[YEPRIM     ];
 								 	temperature[index]  = PRIMS[TEMPERATURE];
-								 }
+								}
 
                 /*
 								if(std::isnan(rho[index]*press[index]*eps[index]*entropy[index]*
@@ -613,21 +614,27 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 
               error_int_numer *= !bh_fix; // ignore diagnostic if BH interior fix is performed
 
-							if(stats.atm_reset==1) {
-								atm_resets++;
-								stats.which_routine = -1;
-							}
+							// if(stats.atm_reset==1) {
+							// 	atm_resets++;
+							// 	stats.which_routine = -1;
+							// }
 							igm_c2p_mask[index] = stats.which_routine;
 							if(stats.backup[0]==1) backup1++;
 							if(stats.backup[1]==1) backup2++;
 							if(stats.backup[2]==1) backup3++;
 							if(stats.font_fixed==1) font_fixes++;
 							if(stats.nan_found==1) { CCTK_VWARN(CCTK_WARN_ALERT,"Found NAN while imposing speed limit"); nan_found++; }
+							if(stats.vel_limited==1) { 
+                CCTK_VINFO("Limiting vel at: i,j,k = %d %d %d, x,y,z = %e %e %e , rho = %e, press = %e, eps = %e, S = %e, B^i = %e %e %e, v^i = %e %e %e, Y_e = %e, Temp = %e",
+                  i,j,k,x[index],y[index],z[index],rho[index],press[index],eps[index],entropy[index],
+                  Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,0)],Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,1)],Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,2)],
+                  vel[CCTK_GFINDEX4D(cctkGH,i,j,k,0)],vel[CCTK_GFINDEX4D(cctkGH,i,j,k,1)],vel[CCTK_GFINDEX4D(cctkGH,i,j,k,2)],
+                  Y_e[index],temperature[index]);
+              }
 							vel_limited_ptcount+=stats.vel_limited;
-							if(check!=0) {
+							if((check != 0) || (stats.atm_reset == 1)) {
 								failures++;
-                // TODO: make this consistent with new limiting. This stat currently tells us nothing.
-								if(exp(METRIC[PHI]*6.0)>Psi6threshold) {
+								if(METRIC_LAP_PSI4[LAPSE]<c2p_alp_lim) {
 									failures_inhoriz++;
 									pointcount_inhoriz++;
 								}
