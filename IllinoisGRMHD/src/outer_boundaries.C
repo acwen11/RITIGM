@@ -279,7 +279,7 @@ extern "C" void IllinoisGRMHD_outer_boundaries_on_P_rho_b_vx_vy_vz(CCTK_ARGUMENT
             PRIMS[TEMPERATURE] = igm_temperature[index];
           }
 
-          struct output_stats stats;
+          struct output_stats stats{};
           CCTK_REAL CONSERVS[NUM_CONSERVS],TUPMUNU[10],TDNMUNU[10];
 
 					// Find scaled atmospheric density

@@ -148,6 +148,10 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 
 	while( num_of_conservative_averagings_needed > 0 ) {
 
+#pragma omp parallel for
+    for(int i=0;i<npoints;i++)
+      con2prim_flag_read[i] = con2prim_failed_flag[i];
+
 		// Now set the number of conserved averages to zero
 		num_of_conservative_averagings_needed = 0;
 
@@ -157,7 +161,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 				for(int i=imin;i<imax;i++) {
 
 					int index = CCTK_GFINDEX3D(cctkGH,i,j,k);
-					int c2p_fail_flag = con2prim_failed_flag[index];
+					int c2p_fail_flag = con2prim_flag_read[index];
 
 					// Only attempt a primitive recovery if this is the first
 					// attempt at doing so or if the previous attempt failed.
@@ -230,7 +234,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 						if( c2p_fail_flag != 0 ) {
 
 							// Average the conserved variables using the neighboring values
-							int __attribute__((unused)) neighbors = con2prim_average_neighbor_conservatives(cctkGH,i,j,k,index,cctk_lsh,con2prim_failed_flag,
+							int __attribute__((unused)) neighbors = con2prim_average_neighbor_conservatives(cctkGH,i,j,k,index,cctk_lsh,con2prim_flag_read,
 									rho_star,mhd_st_x,mhd_st_y,mhd_st_z,tau,Ye_star,S_star,
 									CONSERVS_avg_neighbors);
 							if( neighbors > 0 ) {
@@ -259,7 +263,6 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								// Probably should terminate in this case, but let us reset to ATM for now.
 								// Simplest way is to set rhostar to a negative value.
 								CONSERVS[RHOSTAR] = -1.0;
-								con2prim_failed_flag[index] = 10;
 								if( eos.is_Tabulated ) {
 									CCTK_VInfo(CCTK_THORNSTRING,"Not enough neighbors: coord = (%g %g %g),  %e %e %e %e %e %e %e, Psi6=%e, Bx=%e, By=%e, Bz=%e, gij_phys=%e %e %e %e %e %e, alpha=%e",
 											x[index], y[index], z[index], tau[index],rho_star[index],mhd_st_x[index],mhd_st_y[index],mhd_st_z[index],Ye_star[index],S_star[index],METRIC_LAP_PSI4[PSI6],PRIMS[BX_CENTER],PRIMS[BY_CENTER],PRIMS[BZ_CENTER],METRIC_PHYS[GXX],METRIC_PHYS[GXY],METRIC_PHYS[GXZ],METRIC_PHYS[GYY],METRIC_PHYS[GYZ],METRIC_PHYS[GZZ],METRIC_LAP_PSI4[LAPSE]);
@@ -389,7 +392,9 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 						const CCTK_REAL undens_rhostar = CONSERVS[RHOSTAR] / METRIC_LAP_PSI4[PSI6]; // det(gamma) = psi^6
 
 						if(CONSERVS[RHOSTAR] < 0.0) {
+							con2prim_failed_flag[index] = 10;
 							stats.failure_checker+=1;
+              stats.atm_reset = 1;
 							reset_prims_to_atmosphere( eos, rho_b_atm, T_atm, P_atm, eps_atm, S_atm, METRIC[SHIFTX], METRIC[SHIFTY], METRIC[SHIFTZ], PRIMS );
 							rho_star_fix_applied++;
 						}
@@ -427,8 +432,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
                 bh_interior(eos, PRIMS, CONSERVS, METRIC, METRIC_PHYS, METRIC_LAP_PSI4, T_atm, eos.Ye_atm, false);
                 bh_fix = true;
                 stats.atm_reset = 1;
-								atm_resets++;
-								// Then flag this point as a "success"
+								// Then flag this point as a "success" AVAILABLE for averaging
 								check = 0;
 								con2prim_failed_flag[index] = 0;
               }
@@ -436,8 +440,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								// Sigh, reset to atmosphere
 								reset_prims_to_atmosphere( eos, rho_b_atm, T_atm, P_atm, eps_atm, S_atm, METRIC[SHIFTX], METRIC[SHIFTY], METRIC[SHIFTZ], PRIMS );
                 stats.atm_reset = 1;
-								atm_resets++;
-								// Then flag this point as a "success"
+								// Then flag this point as a "success" UNAVAILABLE for averaging
 								check = 0;
 								con2prim_failed_flag[index] = 10;
 								if( eos.is_Hybrid ) {
@@ -459,7 +462,6 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 							//--------------------------------------------------
 							//---------- Primitive recovery succeeded ----------
 							//--------------------------------------------------
-							con2prim_failed_flag[index] = 0;
 							if( (METRIC_LAP_PSI4[LAPSE] < c2p_alp_lim) && !bh_fix ) {
                 // If not previously fixed, limit values inside horizon
                 bh_interior(eos, PRIMS, CONSERVS, METRIC, METRIC_PHYS, METRIC_LAP_PSI4, T_atm, eos.Ye_atm, true);
@@ -633,6 +635,9 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 									pointcount_inhoriz++;
 								}
 							}
+              else {
+							  con2prim_failed_flag[index] = 0;
+              }
 							pointcount++;
 							/***************************************************************************************************************************/
 							failure_checker[index] = stats.failure_checker;

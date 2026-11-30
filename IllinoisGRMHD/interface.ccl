@@ -52,7 +52,10 @@ cctk_real em_psi6phi type = GF Timelevels=3 tags='Prolongation="STAGGER111"'
 } "sqrt{gamma} Phi, where Phi is the em scalar potential"
   #^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^#
 
-CCTK_INT con2prim_failed_flag type=GF Timelevels=1 tags='Prolongation="none" Checkpoint="no"'
+CCTK_INT con2prim_flags type=GF Timelevels=1 tags='Prolongation="none" Checkpoint="no"'
+{
+  con2prim_failed_flag, con2prim_flag_read
+}
 
 CCTK_REAL Tmunu_source_terms type=GF Timelevels=1 tags='Prolongation="none" Checkpoint="no"'
 {

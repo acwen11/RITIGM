@@ -50,7 +50,7 @@ static void compute_tau_rhs_extrinsic_curvature_terms_and_TUPmunu( const igm_eos
         CCTK_REAL U[MAXNUMVARS];
         for(int ii=0;ii<MAXNUMVARS;ii++) U[ii] = prims[ii].gf[index];
 
-        struct output_stats stats; stats.failure_checker=0;
+        struct output_stats stats{};
         CCTK_REAL u0L;
         impose_speed_limit_output_u0(METRIC,U,METRIC_LAP_PSI4[PSI4],METRIC_LAP_PSI4[LAPSEINV],stats, u0L);
 

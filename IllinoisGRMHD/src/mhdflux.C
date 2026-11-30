@@ -39,7 +39,7 @@ static inline void mhdflux( const igm_eos_parameters eos,
 
   //Compute face velocities
   // Begin by computing u0
-  output_stats stats; stats.failure_checker=0;
+  output_stats stats{};
   CCTK_REAL u0_r,u0_l;
   impose_speed_limit_output_u0(FACEVAL,Ur,psi4,ONE_OVER_LAPSE,stats,u0_r);
   impose_speed_limit_output_u0(FACEVAL,Ul,psi4,ONE_OVER_LAPSE,stats,u0_l);
