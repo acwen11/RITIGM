@@ -161,7 +161,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 
 					// Only attempt a primitive recovery if this is the first
 					// attempt at doing so or if the previous attempt failed.
-					if( (loop_count == 0) || (c2p_fail_flag != 0) ) {
+					if( (loop_count == 0) || ((c2p_fail_flag > 0) && (c2p_fail_flag < 5)) ) {
 
 						// Read in BSSN metric quantities from gridfunctions
 						CCTK_REAL METRIC[NUMVARS_FOR_METRIC];
@@ -259,7 +259,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								// Probably should terminate in this case, but let us reset to ATM for now.
 								// Simplest way is to set rhostar to a negative value.
 								CONSERVS[RHOSTAR] = -1.0;
-								con2prim_failed_flag[index] = 0;
+								con2prim_failed_flag[index] = 10;
 								if( eos.is_Tabulated ) {
 									CCTK_VInfo(CCTK_THORNSTRING,"Not enough neighbors: coord = (%g %g %g),  %e %e %e %e %e %e %e, Psi6=%e, Bx=%e, By=%e, Bz=%e, gij_phys=%e %e %e %e %e %e, alpha=%e",
 											x[index], y[index], z[index], tau[index],rho_star[index],mhd_st_x[index],mhd_st_y[index],mhd_st_z[index],Ye_star[index],S_star[index],METRIC_LAP_PSI4[PSI6],PRIMS[BX_CENTER],PRIMS[BY_CENTER],PRIMS[BZ_CENTER],METRIC_PHYS[GXX],METRIC_PHYS[GXY],METRIC_PHYS[GXZ],METRIC_PHYS[GYY],METRIC_PHYS[GYZ],METRIC_PHYS[GZZ],METRIC_LAP_PSI4[LAPSE]);
@@ -439,7 +439,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								atm_resets++;
 								// Then flag this point as a "success"
 								check = 0;
-								con2prim_failed_flag[index] = 0;
+								con2prim_failed_flag[index] = 10;
 								if( eos.is_Hybrid ) {
 									CCTK_VInfo(CCTK_THORNSTRING,"Couldn't find root from: %e %e %e %e %e, rhob approx=%e, rho_b_atm=%e, Bx=%e, By=%e, Bz=%e, gij_phys=%e %e %e %e %e %e, alpha=%e",
 											tau_orig,rho_star_orig,mhd_st_x_orig,mhd_st_y_orig,mhd_st_z_orig,rho_star_orig/METRIC_LAP_PSI4[PSI6],eos.rho_atm_max,PRIMS[BX_CENTER],PRIMS[BY_CENTER],PRIMS[BZ_CENTER],METRIC_PHYS[GXX],METRIC_PHYS[GXY],METRIC_PHYS[GXZ],METRIC_PHYS[GYY],METRIC_PHYS[GYZ],METRIC_PHYS[GZZ],METRIC_LAP_PSI4[LAPSE]);
@@ -459,6 +459,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 							//--------------------------------------------------
 							//---------- Primitive recovery succeeded ----------
 							//--------------------------------------------------
+							con2prim_failed_flag[index] = 0;
 							if( (METRIC_LAP_PSI4[LAPSE] < c2p_alp_lim) && !bh_fix ) {
                 // If not previously fixed, limit values inside horizon
                 bh_interior(eos, PRIMS, CONSERVS, METRIC, METRIC_PHYS, METRIC_LAP_PSI4, T_atm, eos.Ye_atm, true);

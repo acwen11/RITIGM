@@ -58,7 +58,7 @@ int con2prim_average_neighbor_conservatives( const cGH *restrict cctkGH,
       for(int ii=iimin;ii<=iimax;ii++) {
 
         // Only count if at a neighbor point
-        if( (ii!=i) && (jj!=j) && (kk!=k) ) {
+        if( (ii!=i) || (jj!=j) || (kk!=k) ) {
 
           // Index of the neighbor gridfunction
           const int idx = CCTK_GFINDEX3D(cctkGH,ii,jj,kk);

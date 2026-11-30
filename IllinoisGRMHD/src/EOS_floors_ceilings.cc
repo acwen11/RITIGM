@@ -17,14 +17,16 @@ void apply_floors_and_ceilings_to_prims__recompute_prims( const igm_eos_paramete
 																													const CCTK_REAL shifty,
 																													const CCTK_REAL shiftz,
 																													const CCTK_REAL rho_b_atm,
-																													const CCTK_REAL T_atm) {
+																													const CCTK_REAL T_atm,
+                                                          struct output_stats &stats) {
 
   DECLARE_CCTK_PARAMETERS;
 
-  bool adj = false;
+  // Only recompute if rho was adjusted in C2P, or limited here
+  bool adj = stats.vel_limited;
   // The density floor and ceiling is always applied
   const CCTK_REAL xrho = MIN(MAX(PRIMS[RHOB], rho_b_atm),eos.rho_max);
-  adj = (xrho != PRIMS[RHOB]);
+  adj = adj || (xrho != PRIMS[RHOB]);
 
   // Hybrid EOS specific floors and ceilings
   if( eos.is_Hybrid ) {

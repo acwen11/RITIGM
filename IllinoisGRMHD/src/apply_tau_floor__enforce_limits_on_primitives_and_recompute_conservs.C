@@ -189,6 +189,7 @@ bool set_mag_lims(CCTK_REAL *METRIC, CCTK_REAL *METRIC_LAP_PSI4, CCTK_REAL *PRIM
   if (mag_ceiling) {
     // Recompute T from adjusted rho, P
     CCTK_REAL xeps, xent, xtemp;
+    xtemp = PRIMS[TEMPERATURE]; // used only as initial guess in table inversion
     WVU_EOS_eps_S_and_T_from_rho_Ye_P(PRIMS[RHOB], PRIMS[YEPRIM], PRIMS[PRESSURE], T_atm, &xeps, &xent, &xtemp);
     PRIMS[EPSILON] = xeps;
     PRIMS[ENTROPY] = xent;
@@ -246,7 +247,7 @@ void IllinoisGRMHD_enforce_limits_on_primitives_and_recompute_conservs(const int
   // S  (if evolving the entropy)
   // Ye (if tabulated EOS is enabled)
   // T  (if tabulated EOS is enabled)
-  apply_floors_and_ceilings_to_prims__recompute_prims(eos, METRIC_LAP_PSI4, PRIMS,radius,METRIC[SHIFTX],METRIC[SHIFTY],METRIC[SHIFTZ],rho_b_atm, T_atm);
+  apply_floors_and_ceilings_to_prims__recompute_prims(eos, METRIC_LAP_PSI4, PRIMS,radius,METRIC[SHIFTX],METRIC[SHIFTY],METRIC[SHIFTZ],rho_b_atm, T_atm, stats);
 
   // Now compute the enthalpy
   CCTK_REAL h_enthalpy = 1.0 + PRIMS[EPSILON] + PRIMS[PRESSURE]/PRIMS[RHOB];
@@ -440,6 +441,7 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
 
     if (recomp_flag) {
       CCTK_REAL tempL, pressL, entL;
+      tempL = PRIMS[TEMPERATURE]; // used only as initial guess for table inversion
       WVU_EOS_P_S_and_T_from_rho_Ye_eps(PRIMS[RHO], PRIMS[YEPRIM], PRIMS[EPSILON], T_atm, &pressL, &entL, &tempL);
       PRIMS[TEMPERATURE] = tempL;
       PRIMS[PRESSURE] = pressL;
@@ -454,6 +456,7 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
     PRIMS[YEPRIM] = ye_atm;
 
     CCTK_REAL tempL, pressL, entL;
+    tempL = PRIMS[TEMPERATURE]; // used only as initial guess for table inversion
     WVU_EOS_P_S_and_T_from_rho_Ye_eps(PRIMS[RHO], PRIMS[YEPRIM], PRIMS[EPSILON], T_atm, &pressL, &entL, &tempL);
     PRIMS[TEMPERATURE] = tempL;
     PRIMS[PRESSURE] = pressL;
@@ -470,9 +473,9 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
         (PRIMS[RHO] * (1.0 + PRIMS[EPSILON]) + PRIMS[PRESSURE]) * wlim_BH * wlim_BH;
 
     // Get Bsq
-    const CCTK_REAL BxL = PRIMS[BX_CENTER];
-    const CCTK_REAL ByL = PRIMS[BY_CENTER];
-    const CCTK_REAL BzL = PRIMS[BZ_CENTER];
+    const CCTK_REAL BxL = PRIMS[BX_CENTER] * ONE_OVER_SQRT_4PI;
+    const CCTK_REAL ByL = PRIMS[BY_CENTER] * ONE_OVER_SQRT_4PI;
+    const CCTK_REAL BzL = PRIMS[BZ_CENTER] * ONE_OVER_SQRT_4PI;
     const CCTK_REAL Bsq = METRIC_PHYS[GXX] * BxL*BxL + METRIC_PHYS[GYY] * ByL*ByL + METRIC_PHYS[GZZ] * BzL * BzL +
       2.0 * (METRIC_PHYS[GXY] * BxL*ByL + METRIC_PHYS[GXZ] * BxL*BzL + METRIC_PHYS[GYZ] * ByL*BzL);
 
@@ -480,9 +483,9 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
     CCTK_REAL momx = CONSERVS[STILDEX] / sqrt_detg;
     CCTK_REAL momy = CONSERVS[STILDEY] / sqrt_detg;
     CCTK_REAL momz = CONSERVS[STILDEZ] / sqrt_detg;
-    CCTK_REAL momupx = METRIC_PHYS[GXX] * momx + METRIC_PHYS[GXY] * momy + METRIC_PHYS[GXZ] * momz;
-    CCTK_REAL momupy = METRIC_PHYS[GXY] * momx + METRIC_PHYS[GYY] * momy + METRIC_PHYS[GYZ] * momz;
-    CCTK_REAL momupz = METRIC_PHYS[GXZ] * momx + METRIC_PHYS[GYZ] * momy + METRIC_PHYS[GZZ] * momz;
+    CCTK_REAL momupx = METRIC_PHYS[GUPXX] * momx + METRIC_PHYS[GUPXY] * momy + METRIC_PHYS[GUPXZ] * momz;
+    CCTK_REAL momupy = METRIC_PHYS[GUPXY] * momx + METRIC_PHYS[GUPYY] * momy + METRIC_PHYS[GUPYZ] * momz;
+    CCTK_REAL momupz = METRIC_PHYS[GUPXZ] * momx + METRIC_PHYS[GUPYZ] * momy + METRIC_PHYS[GUPZZ] * momz;
     const CCTK_REAL Ssq_old = momx * momupx + momy * momupy + momz * momupz;
     const CCTK_REAL S_old = sqrt(Ssq_old) + 1e-50;
 
@@ -507,12 +510,15 @@ void bh_interior(igm_eos_parameters &eos, CCTK_REAL* PRIMS, CCTK_REAL* CONSERVS,
     // This is (24) from https://arxiv.org/pdf/1712.07538
     PRIMS[VX] = momupx / (Z_loc + Bsq);
     PRIMS[VX] += BiEsi * S_new * BxL / (Z_loc * (Z_loc + Bsq));
+    PRIMS[VX] = lapseL * PRIMS[VX] - METRIC[SHIFTX];
 
     PRIMS[VY] = momupy / (Z_loc + Bsq);
     PRIMS[VY] += BiEsi * S_new * ByL / (Z_loc * (Z_loc + Bsq));
+    PRIMS[VY] = lapseL * PRIMS[VY] - METRIC[SHIFTY];
 
     PRIMS[VZ] = momupz / (Z_loc + Bsq);
     PRIMS[VZ] += BiEsi * S_new * BzL / (Z_loc * (Z_loc + Bsq));
+    PRIMS[VZ] = lapseL * PRIMS[VZ] - METRIC[SHIFTZ];
 
   }
 }
