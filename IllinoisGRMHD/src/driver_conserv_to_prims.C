@@ -108,7 +108,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 	int failures=0,font_fixes=0,vel_limited_ptcount=0,atm_resets=0,rho_star_fix_applied=0;
 	int pointcount=0;
 	int failures_inhoriz=0;
-	int pointcount_inhoriz=0;
+	// int pointcount_inhoriz=0;
 	int backup1=0,backup2=0,backup3=0;
 
 	CCTK_REAL error_int_numer=0,error_int_denom=0;
@@ -155,7 +155,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 		// Now set the number of conserved averages to zero
 		num_of_conservative_averagings_needed = 0;
 
-#pragma omp parallel for reduction(+:failures,vel_limited_ptcount,font_fixes,pointcount,failures_inhoriz,pointcount_inhoriz,error_int_numer,error_int_denom,rho_star_fix_applied,atm_resets,backup1,backup2,backup3,num_of_conservative_averagings_needed,nan_found) schedule(static)
+#pragma omp parallel for reduction(+:failures,vel_limited_ptcount,font_fixes,pointcount,failures_inhoriz,error_int_numer,error_int_denom,rho_star_fix_applied,atm_resets,backup1,backup2,backup3,num_of_conservative_averagings_needed,nan_found) schedule(static)
 		for(int k=kmin;k<kmax;k++) {
 			for(int j=jmin;j<jmax;j++) {
 				for(int i=imin;i<imax;i++) {
@@ -263,10 +263,8 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								// Probably should terminate in this case, but let us reset to ATM for now.
 								// Simplest way is to set rhostar to a negative value.
 								CONSERVS[RHOSTAR] = -1.0;
-								if( eos.is_Tabulated ) {
-									CCTK_VInfo(CCTK_THORNSTRING,"Not enough neighbors: coord = (%g %g %g),  %e %e %e %e %e %e %e, Psi6=%e, Bx=%e, By=%e, Bz=%e, gij_phys=%e %e %e %e %e %e, alpha=%e",
-											x[index], y[index], z[index], tau[index],rho_star[index],mhd_st_x[index],mhd_st_y[index],mhd_st_z[index],Ye_star[index],S_star[index],METRIC_LAP_PSI4[PSI6],PRIMS[BX_CENTER],PRIMS[BY_CENTER],PRIMS[BZ_CENTER],METRIC_PHYS[GXX],METRIC_PHYS[GXY],METRIC_PHYS[GXZ],METRIC_PHYS[GYY],METRIC_PHYS[GYZ],METRIC_PHYS[GZZ],METRIC_LAP_PSI4[LAPSE]);
-								}
+                CCTK_VInfo(CCTK_THORNSTRING,"Not enough neighbors: coord = (%g %g %g),  %e %e %e %e %e %e %e, Psi6=%e, Bx=%e, By=%e, Bz=%e, gij_phys=%e %e %e %e %e %e, alpha=%e",
+                    x[index], y[index], z[index], tau[index],rho_star[index],mhd_st_x[index],mhd_st_y[index],mhd_st_z[index],Ye_star[index],S_star[index],METRIC_LAP_PSI4[PSI6],PRIMS[BX_CENTER],PRIMS[BY_CENTER],PRIMS[BZ_CENTER],METRIC_PHYS[GXX],METRIC_PHYS[GXY],METRIC_PHYS[GXZ],METRIC_PHYS[GYY],METRIC_PHYS[GYZ],METRIC_PHYS[GZZ],METRIC_LAP_PSI4[LAPSE]);
 							}
 
 						}
@@ -570,7 +568,6 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 																															  2.0*METRIC_PHYS[GYZ] * (PRIMS[VY] + METRIC[SHIFTY])*(PRIMS[VZ] + METRIC[SHIFTZ]) +
 																																METRIC_PHYS[GZZ] * SQR(PRIMS[VZ] + METRIC[SHIFTZ]))*SQR(lapseL_inv);
                 /*** Check for superluminal velocity ***/
-                //FIXME: Instead of >1.0, should be one_minus_one_over_alpha_u0_squared > ONE_MINUS_ONE_OVER_GAMMA_SPEED_LIMIT_SQUARED, for consistency with conserv_to_prims routines
 								// A = 1.0-one_minus_one_over_alpha_u0_squared = 1-(1-1/(al u0)^2) = 1/(al u0)^2
 								// 1/sqrt(A) = al u0
                 CCTK_REAL alpha_u0 = 1.0/sqrt(1.0-one_minus_one_over_alpha_u0_squared);
@@ -579,8 +576,6 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								  CCTK_VInfo(CCTK_THORNSTRING,"WARNING: Found velocity over limit (gamma = %e). This should have been caught by C2P.", alpha_u0);
 								}
 
-								if(std::isnan(alpha_u0*lapseL_inv)) printf("BAD FOUND NAN ALPHAU0 CALC: %.15e %.15e %.15e\n",alpha_u0,lapseL_inv,one_minus_one_over_alpha_u0_squared);
-
 								w_lorentz[index] = alpha_u0;
 
 								// Tabulated EOS quantities
@@ -588,21 +583,6 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								 	Y_e[index]          = PRIMS[YEPRIM     ];
 								 	temperature[index]  = PRIMS[TEMPERATURE];
 								}
-
-                /*
-								if(std::isnan(rho[index]*press[index]*eps[index]*entropy[index]*
-										Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,0)]*Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,1)]*Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,2)]
-										*vel[CCTK_GFINDEX4D(cctkGH,i,j,k,0)]*vel[CCTK_GFINDEX4D(cctkGH,i,j,k,1)]*vel[CCTK_GFINDEX4D(cctkGH,i,j,k,2)]
-										*Y_e[index]*temperature[index])) {
-
-										CCTK_VINFO("NAN FOUND IN C2P2H: i,j,k = %d %d %d, x,y,z = %e %e %e , index = %d , rho = %e, press = %e, eps = %e, S = %e, B^i = %e %e %e, v^i = %e %e %e, Y_e = %e, Temp = %e",
-											i,j,k,x[index],y[index],z[index],index,rho[index],press[index],eps[index],entropy[index],
-											Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,0)],Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,1)],Bvec[CCTK_GFINDEX4D(cctkGH,i,j,k,2)],
-											vel[CCTK_GFINDEX4D(cctkGH,i,j,k,0)],vel[CCTK_GFINDEX4D(cctkGH,i,j,k,1)],vel[CCTK_GFINDEX4D(cctkGH,i,j,k,2)],
-											Y_e[index],temperature[index]);
-								}
-                */
-
 							} // Copy to HydroBase
 
 							//Now we compute the difference between original & new conservatives, for diagnostic purposes:
@@ -632,7 +612,7 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 								failures++;
 								if(METRIC_LAP_PSI4[LAPSE]<c2p_alp_lim) {
 									failures_inhoriz++;
-									pointcount_inhoriz++;
+									//pointcount_inhoriz++;
 								}
 							}
               else {
@@ -659,12 +639,12 @@ extern "C" void IllinoisGRMHD_conserv_to_prims(CCTK_ARGUMENTS) {
 	// fclose(c2pmaskfile);
 
 	if(CCTK_Equals(verbose, "essential") || CCTK_Equals(verbose, "essential+iteration output")) {
-		CCTK_VInfo(CCTK_THORNSTRING,"C2P: Lev: %d NumPts= %d | Fixes: BU: %d %d %d Font= %d VL= %d rho*= %d AVG= %d ATM= %d | Failures: %d InHoriz= %d / %d | Error: %.3e, ErrDenom: %.3e",
+		CCTK_VInfo(CCTK_THORNSTRING,"C2P: Lev: %d NumPts= %d | Fixes: BU: %d %d %d Font= %d VL= %d rho*= %d AVG= %d ATM= %d | Failures: %d InHoriz= %d | Error: %.3e, ErrDenom: %.3e",
 				(int)GetRefinementLevel(cctkGH),pointcount,
 				backup1,backup2,backup3,
 				font_fixes,vel_limited_ptcount,rho_star_fix_applied,cons_avgs,atm_resets,
-				failures,
-				failures_inhoriz,pointcount_inhoriz,
+				failures - failures_inhoriz,
+				failures_inhoriz,
 				error_int_numer/error_int_denom,error_int_denom);
 	}
 	if( nan_found ) {
